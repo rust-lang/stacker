@@ -8,13 +8,18 @@ pub struct StackRestoreGuard {
 
 const ALIGNMENT: usize = 16;
 
+/// The smallest stack handed out, whatever was requested. Without guard pages a stack that is
+/// too small for the frames `psm::on_stack` and the callback push overflows into the heap, so
+/// zero or tiny requests get the same 4 KiB the mmap backend gives them as one page.
+const MIN_STACK_SIZE: usize = 4096;
+
 impl StackRestoreGuard {
     pub fn new(stack_bytes: usize) -> StackRestoreGuard {
         // On these platforms we do not use stack guards. this is very unfortunate,
         // but there is not much we can do about it without OS support.
         // We simply allocate the requested size from the global allocator with a suitable
         // alignment.
-        let stack_bytes = stack_bytes
+        let stack_bytes = std::cmp::max(stack_bytes, MIN_STACK_SIZE)
             .checked_add(ALIGNMENT - 1)
             .expect("unreasonably large stack requested")
             / ALIGNMENT
